@@ -1,8 +1,27 @@
+const EmergencyRequest = require("../models/EmergencyRequest");
+const { isDBConnected } = require("../config/db");
 
-let requests = [];
+// In-memory fallback if MongoDB is not reachable
+let fallbackRequests = [];
+
+function formatRequest(doc) {
+  if (!doc) return doc;
+  const obj = typeof doc.toObject === "function" ? doc.toObject() : doc;
+  return {
+    id: obj.id,
+    student: obj.student,
+    type: obj.type,
+    location: obj.location,
+    description: obj.description,
+    priority: obj.priority,
+    status: obj.status,
+    notes: obj.notes || [],
+    time: obj.time,
+  };
+}
 
 // Create emergency request
-const createRequest = (req, res) => {
+const createRequest = async (req, res) => {
   const {
     id,
     student,
@@ -22,65 +41,103 @@ const createRequest = (req, res) => {
     });
   }
 
-  if (requests.some((request) => request.id === id)) {
-    return res.status(409).json({
+  try {
+    let created;
+
+    if (isDBConnected()) {
+      const existing = await EmergencyRequest.findOne({ id });
+      if (existing) {
+        return res.status(409).json({
+          success: false,
+          message: "Request already exists",
+        });
+      }
+
+      const doc = await EmergencyRequest.create({
+        id,
+        student,
+        type,
+        location,
+        description,
+        priority: priority || "Medium",
+        status: status || "Pending",
+        notes: notes || [],
+        time: time || new Date().toLocaleString(),
+      });
+
+      created = formatRequest(doc);
+    } else {
+      if (fallbackRequests.some((request) => request.id === id)) {
+        return res.status(409).json({
+          success: false,
+          message: "Request already exists",
+        });
+      }
+
+      created = {
+        id,
+        student,
+        type,
+        location,
+        description,
+        priority: priority || "Medium",
+        status: status || "Pending",
+        notes: notes || [],
+        time: time || new Date().toLocaleString(),
+      };
+
+      fallbackRequests.unshift(created);
+    }
+
+    const io = req.app.get("io");
+    if (io) {
+      io.emit("new-emergency-request", created);
+    }
+
+    return res.status(201).json({
+      success: true,
+      message: "Request created successfully",
+      data: created,
+    });
+  } catch (error) {
+    console.error("Create request error:", error);
+    return res.status(500).json({
       success: false,
-      message: "Request already exists",
+      message: "Failed to create request",
     });
   }
-
-  const newRequest = {
-    id,
-    student,
-    type,
-    location,
-    description,
-    priority: priority || "Medium",
-    status: status || "Pending",
-    notes: notes || [],
-    time: time || new Date().toLocaleString(),
-  };
-
-  requests.unshift(newRequest);
-
-  // Send real-time notification to connected clients
-  const io = req.app.get("io");
-
-  if (io) {
-    io.emit("new-emergency-request", newRequest);
-  }
-
-  res.status(201).json({
-    success: true,
-    message: "Request created successfully",
-    data: newRequest,
-  });
 };
 
 // Get all requests
-const getRequests = (req, res) => {
-  res.status(200).json({
-    success: true,
-    count: requests.length,
-    data: requests,
-  });
+const getRequests = async (req, res) => {
+  try {
+    let data;
+
+    if (isDBConnected()) {
+      const docs = await EmergencyRequest.find().sort({ createdAt: -1 });
+      data = docs.map(formatRequest);
+    } else {
+      data = fallbackRequests;
+    }
+
+    return res.status(200).json({
+      success: true,
+      count: data.length,
+      data,
+    });
+  } catch (error) {
+    console.error("Get requests error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch requests",
+    });
+  }
 };
 
 // Update request
-const updateRequest = (req, res) => {
+const updateRequest = async (req, res) => {
   const { id } = req.params;
   const { status, notes } = req.body;
-
-  const index = requests.findIndex(
-    (request) => request.id === id
-  );
-
-  if (index === -1) {
-    return res.status(404).json({
-      success: false,
-      message: "Request not found",
-    });
-  }
 
   if (status !== undefined) {
     const allowedStatuses = [
@@ -98,17 +155,66 @@ const updateRequest = (req, res) => {
     }
   }
 
-  requests[index] = {
-    ...requests[index],
-    ...(status !== undefined && { status }),
-    ...(notes !== undefined && { notes }),
-  };
+  try {
+    let updated = null;
 
-  res.status(200).json({
-    success: true,
-    message: "Request updated successfully",
-    data: requests[index],
-  });
+    if (isDBConnected()) {
+      const updateFields = {};
+      if (status !== undefined) updateFields.status = status;
+      if (notes !== undefined) updateFields.notes = notes;
+
+      const doc = await EmergencyRequest.findOneAndUpdate(
+        { id },
+        { $set: updateFields },
+        { new: true }
+      );
+
+      if (!doc) {
+        return res.status(404).json({
+          success: false,
+          message: "Request not found",
+        });
+      }
+
+      updated = formatRequest(doc);
+    } else {
+      const index = fallbackRequests.findIndex(
+        (request) => request.id === id
+      );
+
+      if (index === -1) {
+        return res.status(404).json({
+          success: false,
+          message: "Request not found",
+        });
+      }
+
+      fallbackRequests[index] = {
+        ...fallbackRequests[index],
+        ...(status !== undefined && { status }),
+        ...(notes !== undefined && { notes }),
+      };
+
+      updated = fallbackRequests[index];
+    }
+
+    const io = req.app.get("io");
+    if (io) {
+      io.emit("request-updated", updated);
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Request updated successfully",
+      data: updated,
+    });
+  } catch (error) {
+    console.error("Update request error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to update request",
+    });
+  }
 };
 
 module.exports = {

@@ -1,9 +1,12 @@
 
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import Link from "next/link";
-import { useEmergency } from "../context/EmergencyContext";
+import { useSearchParams } from "next/navigation";
+import { useEmergency } from "../shared/EmergencyContext";
+import StatusBadge from "../security/components/StatusBadge";
+import PriorityBadge from "../security/components/PriorityBadge";
 
 type LocationMap = Record<string, string[]>;
 
@@ -70,12 +73,23 @@ const inputClass =
 const labelClass =
   "mb-2 block text-sm font-semibold text-slate-700";
 
-export default function StudentPage() {
-  const { addRequest } = useEmergency();
+const validCategories = ["Medical", "Security", "Fire", "General Help"];
+
+function StudentPortalInner({
+  initialTab,
+  initialCategory,
+}: {
+  initialTab: "new" | "track";
+  initialCategory: string;
+}) {
+  const { requests, loading, addRequest } = useEmergency();
+
+  const [activeTab, setActiveTab] = useState<"new" | "track">(initialTab);
+  const [trackSearch, setTrackSearch] = useState("");
 
   const [student, setStudent] = useState("");
   const [studentId, setStudentId] = useState("");
-  const [category, setCategory] = useState("Medical");
+  const [category, setCategory] = useState(initialCategory);
   const [description, setDescription] = useState("");
 
   const [building, setBuilding] = useState("");
@@ -166,9 +180,21 @@ export default function StudentPage() {
           </p>
 
           <div className="flex flex-col gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                setSubmitted(false);
+                setTrackSearch(requestId);
+                setActiveTab("track");
+              }}
+              className="rounded-lg bg-blue-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-blue-700"
+            >
+              Track Request Status
+            </button>
+
             <Link
               href="/security"
-              className="rounded-lg bg-blue-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-blue-700"
+              className="rounded-lg border border-slate-200 px-5 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
             >
               View Security Dashboard
             </Link>
@@ -213,15 +239,180 @@ export default function StudentPage() {
             </p>
           </div>
 
-          <Link
-            href="/security"
-            className="rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-100"
-          >
-            Security Dashboard →
-          </Link>
+          <div className="flex flex-wrap items-center gap-3">
+            <Link
+              href="/"
+              className="rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-100"
+            >
+              ← Home
+            </Link>
+
+            <Link
+              href="/security"
+              className="rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-100"
+            >
+              Security Dashboard →
+            </Link>
+          </div>
         </header>
 
-        {/* Request Form */}
+        {/* Portal Tabs */}
+        <div className="mb-6 flex gap-2 rounded-xl border border-slate-200 bg-white p-1.5 shadow-sm sm:inline-flex">
+          <button
+            type="button"
+            onClick={() => setActiveTab("new")}
+            className={`flex-1 rounded-lg px-4 py-2.5 text-sm font-semibold transition sm:flex-initial ${
+              activeTab === "new"
+                ? "bg-blue-600 text-white"
+                : "text-slate-600 hover:bg-slate-100"
+            }`}
+          >
+            New Assistance Request
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab("track")}
+            className={`flex flex-1 items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold transition sm:flex-initial ${
+              activeTab === "track"
+                ? "bg-blue-600 text-white"
+                : "text-slate-600 hover:bg-slate-100"
+            }`}
+          >
+            Track My Requests
+            <span
+              className={`rounded-full px-2 py-0.5 text-xs ${
+                activeTab === "track"
+                  ? "bg-blue-500 text-white"
+                  : "bg-slate-100 text-slate-700"
+              }`}
+            >
+              {requests.length}
+            </span>
+          </button>
+        </div>
+
+        {activeTab === "track" ? (
+          <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
+            <div className="mb-5 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+              <div>
+                <h2 className="text-2xl font-bold tracking-tight text-slate-900">
+                  Track My Requests
+                </h2>
+                <p className="mt-1 text-sm text-slate-500">
+                  Live status and security response notes update automatically.
+                </p>
+              </div>
+
+              <input
+                value={trackSearch}
+                onChange={(e) => setTrackSearch(e.target.value)}
+                placeholder="Search by ID, name or location..."
+                aria-label="Search my requests"
+                className="w-full rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm text-slate-800 outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100 sm:w-72"
+              />
+            </div>
+
+            {loading ? (
+              <p className="py-10 text-center text-sm text-slate-500">
+                Loading requests...
+              </p>
+            ) : (
+              (() => {
+                const matched = requests.filter((req) => {
+                  const q = trackSearch.trim().toLowerCase();
+                  if (!q) return true;
+                  return (
+                    req.id.toLowerCase().includes(q) ||
+                    req.student.toLowerCase().includes(q) ||
+                    req.location.toLowerCase().includes(q) ||
+                    req.type.toLowerCase().includes(q)
+                  );
+                });
+
+                if (matched.length === 0) {
+                  return (
+                    <div className="rounded-xl border border-dashed border-slate-200 py-12 text-center">
+                      <p className="text-sm font-medium text-slate-600">
+                        No requests found.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab("new")}
+                        className="mt-3 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700"
+                      >
+                        Submit an Assistance Request
+                      </button>
+                    </div>
+                  );
+                }
+
+                return (
+                  <div className="space-y-4">
+                    {matched.map((req) => (
+                      <div
+                        key={req.id}
+                        className="rounded-xl border border-slate-200 p-5 transition hover:border-blue-200"
+                      >
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                          <div>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-bold text-slate-900">
+                                {req.id}
+                              </span>
+                              <span className="text-xs text-slate-500">
+                                · {req.time}
+                              </span>
+                            </div>
+                            <p className="mt-1 text-sm font-medium text-slate-700">
+                              {req.student} — {req.type}
+                            </p>
+                          </div>
+
+                          <div className="flex items-center gap-2">
+                            <PriorityBadge priority={req.priority} />
+                            <StatusBadge status={req.status} />
+                          </div>
+                        </div>
+
+                        <p className="mt-3 text-sm text-slate-600">
+                          📍 {req.location}
+                        </p>
+
+                        <p className="mt-2 whitespace-pre-line text-sm text-slate-600">
+                          {req.description}
+                        </p>
+
+                        <div className="mt-4 border-t border-slate-100 pt-3">
+                          <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                            Security Response Notes
+                          </p>
+                          {req.notes.length === 0 ? (
+                            <p className="mt-1 text-xs text-slate-500">
+                              No response notes yet. Security will update this shortly.
+                            </p>
+                          ) : (
+                            <div className="mt-2 space-y-1.5">
+                              {req.notes.map((n, idx) => (
+                                <div
+                                  key={`${req.id}-note-${idx}`}
+                                  className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-700"
+                                >
+                                  {n}
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                );
+              })()
+            )}
+          </section>
+        ) : (
+        /* Request Form */
         <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
           <div className="mb-6">
             <h2 className="text-2xl font-bold tracking-tight text-slate-900">
@@ -402,11 +593,43 @@ export default function StudentPage() {
             </p>
           </form>
         </section>
+        )}
 
         <footer className="py-5 text-center text-xs text-slate-400">
           Help at 2 A.M. · Campus Emergency Assistance System
         </footer>
       </div>
     </main>
+  );
+}
+
+function StudentPortalContent() {
+  const searchParams = useSearchParams();
+  const initialTab = searchParams.get("tab") === "track" ? "track" : "new";
+  const paramCategory = searchParams.get("category") || "";
+  const initialCategory = validCategories.includes(paramCategory)
+    ? paramCategory
+    : "Medical";
+
+  return (
+    <StudentPortalInner
+      key={`${initialTab}-${initialCategory}`}
+      initialTab={initialTab}
+      initialCategory={initialCategory}
+    />
+  );
+}
+
+export default function StudentPage() {
+  return (
+    <Suspense
+      fallback={
+        <main className="flex min-h-screen items-center justify-center bg-slate-50 text-sm text-slate-500">
+          Loading student portal...
+        </main>
+      }
+    >
+      <StudentPortalContent />
+    </Suspense>
   );
 }

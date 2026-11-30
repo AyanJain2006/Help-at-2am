@@ -1,5 +1,5 @@
 
-import type { EmergencyRequest } from "../types";
+import type { EmergencyRequest } from "../../shared/types";
 import StatusBadge from "./StatusBadge";
 import PriorityBadge from "./PriorityBadge";
 

@@ -2,14 +2,18 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 
-import Sidebar from "./components/Sidebar";
+import Sidebar, {
+  type SecurityTab,
+  type SecurityUser,
+} from "./components/Sidebar";
 import StatCard from "./components/StatCard";
 import RequestList from "./components/RequestList";
 import RequestDetails from "./components/RequestDetails";
 
-import { useEmergency } from "../context/EmergencyContext";
-import type { Status } from "./types";
+import { useEmergency } from "../shared/EmergencyContext";
+import type { Status } from "../shared/types";
 
 type ToastNotification = {
   eventId: string;
@@ -21,6 +25,7 @@ type ToastNotification = {
 };
 
 export default function SecurityPage() {
+  const router = useRouter();
   const {
     requests,
     updateRequest,
@@ -28,6 +33,10 @@ export default function SecurityPage() {
     notificationEvents,
   } = useEmergency();
 
+  const [authChecking, setAuthChecking] = useState(true);
+  const [user, setUser] = useState<SecurityUser | null>(null);
+
+  const [activeTab, setActiveTab] = useState<SecurityTab>("overview");
   const [selectedId, setSelectedId] = useState("");
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("All");
@@ -40,9 +49,49 @@ export default function SecurityPage() {
   const audioContextRef = useRef<AudioContext | null>(null);
   const processedEvents = useRef(new Set<string>());
 
-  const selected =
-    requests.find((request) => request.id === selectedId) ??
-    requests[0];
+  // Verify security officer authentication
+  useEffect(() => {
+    let active = true;
+    const token = localStorage.getItem("security_token");
+
+    if (!token) {
+      router.replace("/security/login");
+      return;
+    }
+
+    fetch("http://localhost:5000/api/auth/me", {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then(async (res) => {
+        if (!res.ok) {
+          throw new Error("Unauthorized");
+        }
+        return res.json();
+      })
+      .then((data) => {
+        if (active) {
+          setUser(data.user);
+          setAuthChecking(false);
+        }
+      })
+      .catch(() => {
+        localStorage.removeItem("security_token");
+        localStorage.removeItem("security_user");
+        if (active) {
+          router.replace("/security/login");
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [router]);
+
+  function handleLogout() {
+    localStorage.removeItem("security_token");
+    localStorage.removeItem("security_user");
+    router.replace("/security/login");
+  }
 
   // Check browser notification permission
   useEffect(() => {
@@ -215,6 +264,13 @@ export default function SecurityPage() {
   }
 
   const filteredRequests = requests.filter((request) => {
+    const matchesTab =
+      activeTab === "overview"
+        ? true
+        : activeTab === "requests"
+        ? request.status !== "Resolved"
+        : request.status === "Resolved";
+
     const matchesSearch =
       request.student.toLowerCase().includes(search.toLowerCase()) ||
       request.id.toLowerCase().includes(search.toLowerCase()) ||
@@ -223,8 +279,12 @@ export default function SecurityPage() {
     const matchesFilter =
       filter === "All" || request.status === filter;
 
-    return matchesSearch && matchesFilter;
+    return matchesTab && matchesSearch && matchesFilter;
   });
+
+  const selected =
+    filteredRequests.find((request) => request.id === selectedId) ??
+    filteredRequests[0];
 
   const pending = requests.filter(
     (request) => request.status === "Pending"
@@ -240,9 +300,42 @@ export default function SecurityPage() {
     (request) => request.status === "Resolved"
   ).length;
 
+  const tabTitles: Record<SecurityTab, { title: string; subtitle: string }> = {
+    overview: {
+      title: "Security Overview",
+      subtitle: "Monitor and manage simulated campus assistance requests.",
+    },
+    requests: {
+      title: "Emergency Requests",
+      subtitle: "Active and pending requests awaiting security action.",
+    },
+    history: {
+      title: "Response History",
+      subtitle: "Resolved campus assistance requests and response notes.",
+    },
+  };
+
+  if (authChecking) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-slate-50 text-sm text-slate-500">
+        Verifying security session...
+      </main>
+    );
+  }
+
   return (
     <main className="min-h-screen bg-slate-50 text-slate-900 md:flex">
-      <Sidebar />
+      <Sidebar
+        activeTab={activeTab}
+        onTabChange={(tab) => {
+          setActiveTab(tab);
+          setFilter("All");
+        }}
+        openCount={pending + active}
+        resolvedCount={resolved}
+        user={user}
+        onLogout={handleLogout}
+      />
 
       <section className="relative min-w-0 flex-1 p-4 md:p-8">
         {/* Real-time toast notifications */}
@@ -307,11 +400,11 @@ export default function SecurityPage() {
             </p>
 
             <h2 className="mt-1 text-2xl font-bold tracking-tight md:text-3xl">
-              Security Overview
+              {tabTitles[activeTab].title}
             </h2>
 
             <p className="mt-2 text-sm text-slate-500">
-              Monitor and manage simulated campus assistance requests.
+              {tabTitles[activeTab].subtitle}
             </p>
           </div>
 

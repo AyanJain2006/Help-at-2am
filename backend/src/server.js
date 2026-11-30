@@ -1,11 +1,14 @@
-
 const express = require("express");
 const cors = require("cors");
 const http = require("http");
 const { Server } = require("socket.io");
 require("dotenv").config();
 
-const requestRoutes = require("./routes/requestRoutes");
+const { connectDB, isDBConnected } = require("./config/db");
+const { seedDefaultSecurityUser } = require("./controllers/authController");
+const studentRequestRoutes = require("./routes/studentRequestRoutes");
+const securityRequestRoutes = require("./routes/securityRequestRoutes");
+const authRoutes = require("./routes/authRoutes");
 
 const app = express();
 const server = http.createServer(app);
@@ -43,14 +46,24 @@ app.get("/", (req, res) => {
   res.status(200).json({
     success: true,
     message: "Campus Emergency Assistance API is running!",
+    database: isDBConnected() ? "mongodb" : "in-memory-fallback",
   });
 });
 
-app.use("/api/requests", requestRoutes);
+app.use("/api/auth", authRoutes);
+app.use("/api/requests", studentRequestRoutes);
+app.use("/api/requests", securityRequestRoutes);
 
 const PORT = process.env.PORT || 5000;
 
-server.listen(PORT, "0.0.0.0", () => {
-  console.log(`Server running on port ${PORT}`);
-  console.log("Socket.IO real-time notifications enabled!");
-});
+async function startServer() {
+  await connectDB();
+  await seedDefaultSecurityUser();
+
+  server.listen(PORT, "0.0.0.0", () => {
+    console.log(`Server running on port ${PORT}`);
+    console.log("Socket.IO real-time notifications enabled!");
+  });
+}
+
+startServer();

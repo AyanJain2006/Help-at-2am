@@ -5,7 +5,8 @@ const navigation = [
   { icon: "▦", label: "Dashboard", href: "/", active: true },
   { icon: "＋", label: "Emergency Assistance", href: "/student" },
   { icon: "⌖", label: "Campus Locations", href: "/student" },
-  { icon: "▤", label: "My Requests", href: "/student" },
+  { icon: "▤", label: "My Requests", href: "/student?tab=track" },
+  { icon: "◈", label: "Security Dashboard", href: "/security" },
   { icon: "☎", label: "Emergency Contacts", href: "#contacts" },
 ];
 
@@ -13,6 +14,7 @@ const emergencyServices = [
   {
     number: "01",
     title: "Medical Assistance",
+    category: "Medical",
     description: "Medical emergencies and health-related concerns.",
     icon: "✚",
     color: "bg-[#FCEAE5] text-[#D77F69]",
@@ -20,6 +22,7 @@ const emergencyServices = [
   {
     number: "02",
     title: "Campus Security",
+    category: "Security",
     description: "Personal safety and campus security concerns.",
     icon: "◇",
     color: "bg-[#EDF1F5] text-[#64798C]",
@@ -27,6 +30,7 @@ const emergencyServices = [
   {
     number: "03",
     title: "Fire & Safety",
+    category: "Fire",
     description: "Fire hazards and safety-related incidents.",
     icon: "△",
     color: "bg-[#FFF3E5] text-[#C58B4D]",
@@ -75,13 +79,6 @@ const emergencyContacts = [
 export default function Home() {
   return (
     <div className="min-h-screen bg-[#F5F6F7] text-[#343A40]">
-
-      {/* TOP ANNOUNCEMENT */}
-      <div className="bg-[#F4A18D] px-4 py-2 text-center text-xs font-medium text-[#343A40]">
-        Campus Safety Assistance Portal
-        <span className="mx-2">•</span>
-        Academic Simulation Prototype
-      </div>
 
       {/* TOP HEADER */}
       <header className="sticky top-0 z-40 border-b border-[#E7E9EB] bg-white">
@@ -308,7 +305,7 @@ export default function Home() {
                     </div>
 
                     <Link
-                      href="/student"
+                      href={`/student?category=${encodeURIComponent(service.category)}`}
                       className="hidden rounded-md border border-[#E7E9EB] px-3 py-2 text-xs font-semibold transition hover:border-[#F4A18D] hover:bg-[#FCEAE5] sm:block"
                     >
                       Select →
@@ -357,7 +354,7 @@ export default function Home() {
                   </a>
 
                   <Link
-                    href="/student"
+                    href="/student?tab=track"
                     className="flex items-center justify-between text-sm hover:text-[#C77D68]"
                   >
                     <span>Track My Requests</span>

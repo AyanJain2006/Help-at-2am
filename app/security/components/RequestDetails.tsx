@@ -2,7 +2,10 @@
 "use client";
 
 import { useState } from "react";
-import type { EmergencyRequest, Status } from "../types";
+import type {
+  EmergencyRequest,
+  Status,
+} from "../../shared/types";
 import StatusBadge from "./StatusBadge";
 import PriorityBadge from "./PriorityBadge";
 
