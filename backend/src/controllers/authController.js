@@ -5,7 +5,11 @@ const { isDBConnected } = require("../config/db");
 const TOKEN_TTL_MS = 1000 * 60 * 60 * 12; // 12 hours
 
 function getSecret() {
-  return process.env.JWT_SECRET || "help-at-2am-security-secret-2026";
+  if (process.env.JWT_SECRET) return process.env.JWT_SECRET;
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("JWT_SECRET must be configured in production.");
+  }
+  return "help-at-2am-security-secret-2026";
 }
 
 function hashPassword(password) {
@@ -82,18 +86,23 @@ async function seedDefaultSecurityUser() {
   if (!isDBConnected()) return;
 
   try {
-    const existing = await SecurityUser.findOne({ username: "security" });
+    const username = process.env.SECURITY_USERNAME || "security";
+    const password = process.env.SECURITY_PASSWORD || "security123";
+    const existing = await SecurityUser.findOne({ username });
     if (!existing) {
       await SecurityUser.create({
-        username: "security",
+        username,
         name: "Campus Security Officer",
         role: "Security Officer",
-        passwordHash: hashPassword("security123"),
+        passwordHash: hashPassword(password),
       });
-      console.log("Seeded default security user (username: security)");
+      console.log(`Seeded default security user (username: ${username})`);
     }
   } catch (error) {
     console.error("Failed to seed security user:", error.message);
+    if (process.env.NODE_ENV === "production") {
+      throw error;
+    }
   }
 }
 
@@ -104,6 +113,13 @@ async function login(req, res) {
     return res.status(400).json({
       success: false,
       message: "Username and password are required.",
+    });
+  }
+
+  if (process.env.NODE_ENV === "production" && !isDBConnected()) {
+    return res.status(503).json({
+      success: false,
+      message: "Database unavailable. Please try again later.",
     });
   }
 

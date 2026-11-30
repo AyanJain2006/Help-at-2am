@@ -3,11 +3,12 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-
-const AUTH_API_URL = "http://localhost:5000/api/auth";
+import { API_BASE_URL } from "../../shared/api";
 
 export default function SecurityLoginPage() {
   const router = useRouter();
+  const authApiUrl = `${API_BASE_URL}/api/auth`;
+  const showDemoCredentials = process.env.NODE_ENV !== "production";
 
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -19,7 +20,7 @@ export default function SecurityLoginPage() {
     const token = localStorage.getItem("security_token");
     if (!token) return;
 
-    fetch(`${AUTH_API_URL}/me`, {
+    fetch(`${authApiUrl}/me`, {
       headers: { Authorization: `Bearer ${token}` },
     })
       .then((res) => {
@@ -33,7 +34,7 @@ export default function SecurityLoginPage() {
       .catch(() => {
         // Ignore network errors while checking existing session
       });
-  }, [router]);
+  }, [authApiUrl, router]);
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -43,7 +44,7 @@ export default function SecurityLoginPage() {
     setLoading(true);
 
     try {
-      const response = await fetch(`${AUTH_API_URL}/login`, {
+      const response = await fetch(`${authApiUrl}/login`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -165,31 +166,32 @@ export default function SecurityLoginPage() {
           </button>
         </form>
 
-        {/* Demo Credentials Helper */}
-        <div className="mt-6 rounded-xl border border-blue-100 bg-blue-50/70 p-4">
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <p className="text-xs font-bold uppercase tracking-wider text-blue-800">
-                Demo Credentials
-              </p>
-              <p className="mt-1 text-xs text-slate-700">
-                Username: <code className="font-semibold">security</code> ·
-                Password: <code className="font-semibold">security123</code>
-              </p>
+        {showDemoCredentials && (
+          <div className="mt-6 rounded-xl border border-blue-100 bg-blue-50/70 p-4">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-wider text-blue-800">
+                  Demo Credentials
+                </p>
+                <p className="mt-1 text-xs text-slate-700">
+                  Username: <code className="font-semibold">security</code> ·
+                  Password: <code className="font-semibold">security123</code>
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setUsername("security");
+                  setPassword("security123");
+                  setError("");
+                }}
+                className="shrink-0 rounded-lg border border-blue-200 bg-white px-3 py-1.5 text-xs font-semibold text-blue-700 transition hover:bg-blue-100"
+              >
+                Fill
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={() => {
-                setUsername("security");
-                setPassword("security123");
-                setError("");
-              }}
-              className="shrink-0 rounded-lg border border-blue-200 bg-white px-3 py-1.5 text-xs font-semibold text-blue-700 transition hover:bg-blue-100"
-            >
-              Fill
-            </button>
           </div>
-        </div>
+        )}
 
         <div className="mt-6 flex items-center justify-between border-t border-slate-100 pt-4 text-xs text-slate-500">
           <Link href="/" className="font-semibold hover:text-slate-800">

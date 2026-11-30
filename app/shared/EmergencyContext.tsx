@@ -11,9 +11,7 @@ import {
 
 import { io, Socket } from "socket.io-client";
 import type { EmergencyRequest } from "./types";
-
-const API_URL = "http://localhost:5000/api/requests";
-const SOCKET_URL = "http://localhost:5000";
+import { API_BASE_URL, REQUESTS_API_URL } from "./api";
 
 export type EmergencyNotification = {
   request: EmergencyRequest;
@@ -52,7 +50,7 @@ export function EmergencyProvider({
 
     async function fetchRequests() {
       try {
-        const response = await fetch(API_URL);
+        const response = await fetch(REQUESTS_API_URL);
 
         if (!response.ok) {
           throw new Error("Failed to fetch emergency requests.");
@@ -81,7 +79,7 @@ export function EmergencyProvider({
 
   // Connect to Socket.IO for real-time requests
   useEffect(() => {
-    const socket: Socket = io(SOCKET_URL, {
+    const socket: Socket = io(API_BASE_URL, {
       transports: ["websocket", "polling"],
     });
 
@@ -131,7 +129,7 @@ export function EmergencyProvider({
 
   // Create request using POST API
   const addRequest = async (request: EmergencyRequest) => {
-    const response = await fetch(API_URL, {
+    const response = await fetch(REQUESTS_API_URL, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -164,7 +162,7 @@ export function EmergencyProvider({
         : null;
 
     const response = await fetch(
-      `${API_URL}/${encodeURIComponent(id)}`,
+      `${REQUESTS_API_URL}/${encodeURIComponent(id)}`,
       {
         method: "PATCH",
         headers: {

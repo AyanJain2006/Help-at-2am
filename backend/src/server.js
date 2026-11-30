@@ -57,6 +57,20 @@ app.use("/api/requests", securityRequestRoutes);
 const PORT = process.env.PORT || 5000;
 
 async function startServer() {
+  if (process.env.NODE_ENV === "production") {
+    if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) {
+      throw new Error("JWT_SECRET must be at least 32 characters in production.");
+    }
+    if (!process.env.SECURITY_USERNAME || !process.env.SECURITY_PASSWORD) {
+      throw new Error(
+        "SECURITY_USERNAME and SECURITY_PASSWORD must be configured in production."
+      );
+    }
+    if (process.env.SECURITY_PASSWORD.length < 12) {
+      throw new Error("SECURITY_PASSWORD must be at least 12 characters.");
+    }
+  }
+
   await connectDB();
   await seedDefaultSecurityUser();
 
@@ -66,4 +80,7 @@ async function startServer() {
   });
 }
 
-startServer();
+startServer().catch((error) => {
+  console.error("Backend startup failed:", error.message);
+  process.exit(1);
+});

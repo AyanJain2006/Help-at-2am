@@ -1,36 +1,82 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Help at 2 A.M.
 
-## Getting Started
+A campus emergency assistance simulation with a Next.js student portal, an
+Express security API, MongoDB persistence, and Socket.IO updates.
 
-First, run the development server:
+## Run locally
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+Start the backend in one terminal:
+
+```powershell
+cd backend
+npm install
+npm start
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Start the frontend in another terminal:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```powershell
+npm install
+npm run dev
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+The frontend is available at `http://localhost:3000`; the backend is at
+`http://localhost:5000`. For local development, the API defaults to
+`http://localhost:5000`. Set `NEXT_PUBLIC_API_URL` if the backend uses another
+origin.
 
-## Learn More
+Backend environment variables are read from `backend/.env`:
 
-To learn more about Next.js, take a look at the following resources:
+```text
+PORT=5000
+MONGODB_URI=your-local-or-atlas-mongodb-uri
+JWT_SECRET=your-local-development-secret
+SECURITY_USERNAME=security
+SECURITY_PASSWORD=your-local-development-password
+FRONTEND_URL=http://localhost:3000
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Do not commit `.env` files or share secrets in chat. The local demo login is
+shown only in development; production requires configured security credentials.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Deploy to Render with MongoDB Atlas
 
-## Deploy on Vercel
+Create a MongoDB Atlas database, a database user, and allow connections from
+Render in the Atlas network access settings. Keep the Atlas URI private.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Create two Render **Web Services** from the GitHub repository and deploy the
+`feature/security-dashboard` branch:
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+### Backend service
+
+- Root directory: `backend`
+- Build command: `npm install`
+- Start command: `npm start`
+- Add environment variables:
+  - `MONGODB_URI`: MongoDB Atlas connection URI
+  - `JWT_SECRET`: randomly generated secret with at least 32 characters
+  - `SECURITY_USERNAME`: production security officer username
+  - `SECURITY_PASSWORD`: strong password with at least 12 characters
+  - `FRONTEND_URL`: the final frontend origin, including `https://` and no
+    trailing slash
+
+The backend exits on startup if production database or security configuration
+is missing or invalid; it will not silently store production requests in memory.
+
+### Frontend service
+
+- Root directory: repository root
+- Build command: `npm install && npm run build`
+- Start command: `npm start`
+- Add `NEXT_PUBLIC_API_URL` with the backend's public origin, for example
+  `https://your-backend.onrender.com` (no `/api` suffix).
+
+Set `FRONTEND_URL` on the backend to the frontend's final Render origin. Since
+`NEXT_PUBLIC_API_URL` is used during the frontend build, configure it before the
+first deploy and rebuild after changing it.
+
+After both services deploy, verify the backend root endpoint, student request
+creation/tracking, security login/status updates, and Socket.IO notifications.
+
+> This is an academic simulation. It does not dispatch real emergency services
+> or guarantee an emergency response.

@@ -41,6 +41,13 @@ const createRequest = async (req, res) => {
     });
   }
 
+  if (process.env.NODE_ENV === "production" && !isDBConnected()) {
+    return res.status(503).json({
+      success: false,
+      message: "Database unavailable. Please try again later.",
+    });
+  }
+
   try {
     let created;
 
@@ -110,6 +117,13 @@ const createRequest = async (req, res) => {
 
 // Get all requests
 const getRequests = async (req, res) => {
+  if (process.env.NODE_ENV === "production" && !isDBConnected()) {
+    return res.status(503).json({
+      success: false,
+      message: "Database unavailable. Please try again later.",
+    });
+  }
+
   try {
     let data;
 
@@ -153,6 +167,13 @@ const updateRequest = async (req, res) => {
         message: "Invalid status",
       });
     }
+  }
+
+  if (process.env.NODE_ENV === "production" && !isDBConnected()) {
+    return res.status(503).json({
+      success: false,
+      message: "Database unavailable. Please try again later.",
+    });
   }
 
   try {
