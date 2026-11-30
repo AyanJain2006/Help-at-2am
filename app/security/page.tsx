@@ -12,6 +12,7 @@ import StatCard from "./components/StatCard";
 import RequestList from "./components/RequestList";
 import RequestDetails from "./components/RequestDetails";
 
+import { API_BASE_URL } from "../shared/api";
 import { useEmergency } from "../shared/EmergencyContext";
 import type { Status } from "../shared/types";
 
@@ -59,7 +60,7 @@ export default function SecurityPage() {
       return;
     }
 
-    fetch("http://localhost:5000/api/auth/me", {
+    fetch(`${API_BASE_URL}/api/auth/me`, {
       headers: { Authorization: `Bearer ${token}` },
     })
       .then(async (res) => {
