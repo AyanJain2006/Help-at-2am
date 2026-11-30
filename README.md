@@ -60,6 +60,9 @@ Create two Render **Web Services** from the GitHub repository and deploy the
   - `FRONTEND_URL`: the final frontend origin, including `https://` and no
     trailing slash
 
+On backend startup, the configured security user's password is synchronized
+with `SECURITY_PASSWORD`, including when the account already exists.
+
 The backend exits on startup if production database or security configuration
 is missing or invalid; it will not silently store production requests in memory.
 

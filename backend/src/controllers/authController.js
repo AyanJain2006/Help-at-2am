@@ -97,6 +97,12 @@ async function seedDefaultSecurityUser() {
         passwordHash: hashPassword(password),
       });
       console.log(`Seeded default security user (username: ${username})`);
+    } else if (!verifyPassword(password, existing.passwordHash)) {
+      existing.passwordHash = hashPassword(password);
+      await existing.save();
+      console.log(
+        `Updated configured security user password (username: ${username})`
+      );
     }
   } catch (error) {
     console.error("Failed to seed security user:", error.message);
